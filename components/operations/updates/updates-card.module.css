@@ -1,0 +1,211 @@
+.card {
+  --update-accent: hsl(var(--agentos-operational-accent));
+  --update-tint: hsl(var(--agentos-operational-accent) / 0.085);
+  --update-ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.035), 0 16px 48px -28px hsl(var(--foreground) / 0.3);
+}
+
+.emblem {
+  color: var(--update-accent);
+  background: linear-gradient(150deg, var(--update-tint), hsl(var(--card)));
+  box-shadow: inset 0 0 0 1px hsl(var(--agentos-operational-accent) / 0.15);
+}
+
+.success {
+  color: hsl(var(--status-success-foreground));
+  background: hsl(var(--status-success) / 0.12);
+  box-shadow: inset 0 0 0 1px hsl(var(--status-success) / 0.18);
+}
+
+.versions {
+  background: linear-gradient(112deg, hsl(var(--muted) / 0.48) 28%, var(--update-tint));
+}
+
+.summary {
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover .chevron {
+  color: var(--update-accent);
+}
+
+.disclosure[open] > .summary .chevron {
+  transform: rotate(180deg);
+}
+
+.consent {
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.consent:has(:checked) {
+  background-color: var(--update-tint);
+  border-color: hsl(var(--agentos-operational-accent) / 0.4);
+}
+
+.progressTrack {
+  position: relative;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border) / 0.78);
+}
+
+.progressFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, hsl(var(--agentos-operational-accent) / 0.72), var(--update-accent));
+  transform: scaleX(var(--update-completed));
+  transform-origin: left;
+}
+
+.progressCurrent {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 25%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--agentos-operational-accent) / 0.34);
+}
+
+.progressCurrent[data-paused="true"] {
+  background: hsl(var(--status-warning) / 0.35);
+}
+
+.progressCurrent::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--update-accent), transparent);
+}
+
+.connectionDot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: hsl(var(--muted-foreground));
+}
+
+.connectionDot[data-live="true"] {
+  background: hsl(var(--status-success));
+  box-shadow: 0 0 0 3px hsl(var(--status-success) / 0.12);
+}
+
+.completedBody {
+  background: radial-gradient(ellipse at 50% 2%, hsl(var(--status-success) / 0.10), transparent 68%);
+}
+
+.successSeal {
+  color: hsl(var(--status-success-foreground));
+  background: linear-gradient(155deg, hsl(var(--status-success) / 0.22), hsl(var(--card)));
+  box-shadow: inset 0 0 0 1px hsl(var(--status-success) / 0.22), 0 6px 20px -7px hsl(var(--status-success) / 0.32);
+}
+
+.confetti {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  background: hsl(var(--status-success));
+}
+
+.confetti i:nth-child(3n + 1) { background: var(--update-accent); }
+.confetti i:nth-child(3n + 2) { background: hsl(var(--status-warning)); }
+.confetti i:nth-child(even) { width: 5px; height: 5px; }
+
+@keyframes progressSweep {
+  from { opacity: 0; transform: translateX(-105%); }
+  20%, 70% { opacity: 0.8; }
+  to { opacity: 0; transform: translateX(105%); }
+}
+
+@keyframes celebrate {
+  0% { opacity: 0; transform: scale(0.4); }
+  18% { opacity: 0.9; }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--turn)); }
+}
+
+.action {
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glyph,
+  .successSeal {
+    animation: settle 260ms var(--update-ease) both;
+  }
+
+  .reveal,
+  .disclosure[open] > .disclosureContent {
+    animation: reveal 210ms var(--update-ease) both;
+  }
+
+  .action {
+    transition: transform 160ms var(--update-ease), background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .action:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.975);
+  }
+
+  .chevron,
+  .progressFill,
+  .link svg,
+  .action svg {
+    transition: transform 210ms var(--update-ease);
+  }
+
+  .progressCurrent[data-paused="false"]::after {
+    animation: progressSweep 1450ms ease-in-out 3;
+  }
+
+  .confetti { display: block; }
+  .confetti i { animation: celebrate 1050ms var(--update-ease) both; }
+  .confetti i:nth-child(even) { animation-delay: 90ms; }
+
+  @media (hover: hover) {
+    .action:hover:not(:disabled, [aria-disabled="true"]) svg:last-child {
+      transform: translateX(2px);
+    }
+
+    .link:hover svg {
+      transform: translate(1px, -1px);
+    }
+  }
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes settle {
+  0% { opacity: 0; transform: translateY(3px) scale(0.88); }
+  66% { opacity: 1; transform: translateY(0) scale(1.05); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: spin 950ms linear 3;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}

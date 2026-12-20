@@ -1,0 +1,317 @@
+name: Release AgentOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign_distribution:
+        description: "Prepare distribution-signed candidate artifacts without publishing"
+        type: boolean
+        default: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentos-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Report whether the ClawHub plugin or skill needs a release
+        continue-on-error: true
+        run: |
+          pnpm --filter @sapienx/openclaw-agentos build
+          npm install --global "clawhub@$(jq -r .clawHubVersion packages/openclaw-agentos/release.json)"
+          node packages/openclaw-agentos/scripts/check-artifact.mjs
+          node packages/openclaw-agentos/scripts/check-drift.mjs watch
+
+      - name: Run release quality gates
+        shell: bash
+        run: |
+          pnpm lint
+          pnpm typegen
+          pnpm typecheck
+          pnpm test
+          pnpm build
+          pnpm check:release
+
+      - name: Run Mission Control browser smoke
+        shell: bash
+        run: |
+          mkdir -p .smoke
+          AGENTOS_API_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')"
+          export AGENTOS_API_TOKEN
+          export AGENTOS_SMOKE_BASE_URL=http://127.0.0.1:3000
+          export AGENTOS_SMOKE_ALLOW_DATA_BLOCKED=1
+          export AGENTOS_SMOKE_JSON_OUTPUT=.smoke/mission-control-smoke.json
+
+          pnpm start > .smoke/agentos-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          node <<'EOF'
+          const baseUrl = process.env.AGENTOS_SMOKE_BASE_URL;
+          const deadline = Date.now() + 60_000;
+
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch(`${baseUrl}/api/snapshot?force=true`);
+              if (response.ok || response.status === 401) {
+                process.exit(0);
+              }
+            } catch {
+              // Retry until the server accepts connections.
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 1_000));
+          }
+
+          console.error(`AgentOS server did not become reachable at ${baseUrl}.`);
+          process.exit(1);
+          EOF
+
+          pnpm smoke:mission-control
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mission-control-release-smoke
+          path: .smoke/mission-control-smoke.json
+          include-hidden-files: true
+          if-no-files-found: warn
+
+      - id: package
+        shell: bash
+        run: |
+          echo "version=$(node -p "require('./packages/agentos/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - id: tag
+        shell: bash
+        env:
+          SIGN_DISTRIBUTION: ${{ inputs.sign_distribution }}
+        run: |
+          if [[ "$SIGN_DISTRIBUTION" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF_TYPE" != "tag" ]]; then
+              echo "Distribution signing requires main or a release tag on main." >&2
+              exit 1
+            fi
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            exit 0
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#agentos-v}"
+
+          if [[ ! "$TAG" =~ ^agentos-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unexpected tag format: $TAG" >&2
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure tag matches package version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          if [ "${{ steps.package.outputs.version }}" != "${{ steps.tag.outputs.version }}" ]; then
+            echo "Tag version (${{ steps.tag.outputs.version }}) does not match packages/agentos/package.json (${{ steps.package.outputs.version }})." >&2
+            exit 1
+          fi
+
+  build-release-assets:
+    needs: validate-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux
+            arch: x64
+          - runner: windows-latest
+            platform: win32
+            arch: x64
+          - runner: macos-15-intel
+            platform: darwin
+            arch: x64
+          - runner: macos-15
+            platform: darwin
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      NPM_CONFIG_CACHE: ${{ github.workspace }}/.npm-cache
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pack AgentOS release asset
+        shell: bash
+        env:
+          AGENTOS_VERSION: ${{ needs.validate-release.outputs.version }}
+          AGENTOS_PLATFORM: ${{ matrix.platform }}
+          AGENTOS_ARCH: ${{ matrix.arch }}
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+
+          fs.rmSync("dist", { recursive: true, force: true });
+          fs.mkdirSync("dist", { recursive: true });
+          EOF
+
+          npm pack ./packages/agentos --pack-destination dist
+
+          node <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+
+          const distDir = path.join(process.cwd(), "dist");
+          const tarballs = fs
+            .readdirSync(distDir)
+            .filter((fileName) => fileName.endsWith(".tgz"))
+            .sort();
+
+          if (tarballs.length !== 1) {
+            throw new Error(`Expected exactly one tarball in ${distDir}, found ${tarballs.length}.`);
+          }
+
+          const sourcePath = path.join(distDir, tarballs[0]);
+          const versionedName =
+            `agentos-${process.env.AGENTOS_VERSION}-${process.env.AGENTOS_PLATFORM}-${process.env.AGENTOS_ARCH}.tgz`;
+          const stableName = `agentos-${process.env.AGENTOS_PLATFORM}-${process.env.AGENTOS_ARCH}.tgz`;
+          const versionedPath = path.join(distDir, versionedName);
+          const stablePath = path.join(distDir, stableName);
+
+          fs.renameSync(sourcePath, versionedPath);
+          fs.copyFileSync(versionedPath, stablePath);
+          EOF
+
+      - name: Smoke AgentOS CLI package
+        shell: bash
+        env:
+          AGENTOS_PLATFORM: ${{ matrix.platform }}
+          AGENTOS_ARCH: ${{ matrix.arch }}
+        run: |
+          node packages/agentos/scripts/smoke-package.mjs --tarball "dist/agentos-${AGENTOS_PLATFORM}-${AGENTOS_ARCH}.tgz"
+
+      - name: Create SHA-256 checksums
+        shell: bash
+        run: |
+          node <<'EOF'
+          const crypto = require("node:crypto");
+          const fs = require("node:fs");
+          const path = require("node:path");
+
+          for (const fileName of fs.readdirSync("dist")) {
+            if (!fileName.endsWith(".tgz")) {
+              continue;
+            }
+
+            const filePath = path.join("dist", fileName);
+            const digest = crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+            fs.writeFileSync(`${filePath}.sha256`, `${digest}  ${fileName}\n`);
+          }
+          EOF
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: agentos-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  build-desktop-assets:
+    needs: validate-release
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      production: ${{ inputs.sign_distribution == true }}
+    secrets: inherit
+
+  validate-candidate-assets:
+    needs:
+      - validate-release
+      - build-release-assets
+      - build-desktop-assets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: agentos-*
+          merge-multiple: false
+          path: release-assets
+
+      - name: Validate complete release assets and build signed updater manifest
+        run: node scripts/desktop/finalize-release-assets.mjs --root release-assets --version "${{ needs.validate-release.outputs.version }}"
+
+      - name: Verify updater archives with the bundled public key
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          node <<'EOF'
+          const { execFileSync } = require("node:child_process");
+          const { mkdtempSync, rmSync, writeFileSync } = require("node:fs");
+          const { tmpdir } = require("node:os");
+          const { basename, join } = require("node:path");
+          const { plugins: { updater } } = require("./apps/desktop/src-tauri/tauri.conf.json");
+          const { platforms } = require("./release-assets/latest.json");
+          const temp = mkdtempSync(join(tmpdir(), "agentos-signatures-"));
+          try {
+            const publicKey = join(temp, "updater.pub");
+            writeFileSync(publicKey, Buffer.from(updater.pubkey, "base64"));
+            for (const { url, signature } of Object.values(platforms)) {
+              const asset = join("release-assets", basename(new URL(url).pathname));
+              const signatureFile = join(temp, "archive.minisig");
+              writeFileSync(signatureFile, Buffer.from(signature, "base64"));
+              execFileSync("minisign", ["-Vm", asset, "-p", publicKey, "-x", signatureFile], { stdio: "inherit" });
+            }
+          } finally {
+            rmSync(temp, { recursive: true, force: true });
+          }
+          EOF
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: finalized-agentos-release
+          path: |
+            release-assets/agentos-*.tgz
+            release-assets/agentos-*.tgz.sha256
+            release-assets/AgentOS-*
+            release-assets/latest.json
+          if-no-files-found: error

@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10T12:09:48.880Z",
+  "provenance": {
+    "repository": "authrain-cloud-abdullahformuli/AgentOS",
+    "branch": "",
+    "codeCommitUnderTest": "a547fdd32b64aa821a2492ad5d1d52e9b04b8492",
+    "evidenceCommit": null,
+    "openClawPackageVersion": "2026.11.10",
+    "openClawSourceCommit": "6ea542fd97e2876aa4c871ccc494ed5419a03c5c",
+    "openClawBuild": "2026.11.10-release-6ea542fd97e2-2026-11-24T23-17-47.129Z",
+    "openClawPackageHash": "efa510a740b56e46bb3cdb0c344c4a814ad1126c19f010f066b6407c93e3ae4c"
+  },
+  "openClaw": {
+    "version": "2026.11.10",
+    "sourceCommit": "6ea542fd97e2876aa4c871ccc494ed5419a03c5c",
+    "build": "2026.11.10-release-6ea542fd97e2-2026-11-24T23-17-47.129Z",
+    "packageMode": "exact-npm-package-fixture",
+    "gatewayPortIsDisposable": true,
+    "noRealProviderCredentials": true
+  },
+  "connection": {
+    "requestedRole": "operator",
+    "grantedRole": "operator",
+    "requestedScopes": [
+      "operator.admin",
+      "operator.read",
+      "operator.write",
+      "operator.approvals",
+      "operator.questions",
+      "operator.pairing",
+      "operator.talk"
+    ],
+    "grantedScopes": [
+      "operator.admin",
+      "operator.read",
+      "operator.write",
+      "operator.approvals",
+      "operator.questions",
+      "operator.pairing",
+      "operator.talk"
+    ],
+    "connectionIdPresent": true,
+    "deviceIdentityPresent": false
+  },
+  "cronContract": {
+    "methods": [
+      "cron.status",
+      "cron.list",
+      "cron.get",
+      "cron.add",
+      "cron.update",
+      "cron.remove",
+      "cron.run",
+      "cron.runs"
+    ],
+    "runSemantics": "cron.run is enqueue-style; cron.runs is terminal history authority",
+    "canonicalJobField": "id",
+    "canonicalRunField": "runId",
+    "sessionIdentity": "exact run sessionKey/sessionId returned by cron.runs; no fabricated fallback"
+  },
+  "sourceOfTruthMatrix": [
+    {
+      "surface": "automation identity",
+      "source": "AgentOS automationId/declarationKey",
+      "projection": "AgentOS correlation and convergence metadata",
+      "authority": "OpenClaw cron job id"
+    },
+    {
+      "surface": "cron job",
+      "source": "OpenClaw cron.list/get",
+      "projection": "operations job card",
+      "authority": "OpenClaw"
+    },
+    {
+      "surface": "cron run",
+      "source": "OpenClaw cron.runs",
+      "projection": "operation run history",
+      "authority": "OpenClaw"
+    },
+    {
+      "surface": "task",
+      "source": "OpenClaw tasks.list/get when present",
+      "projection": "task card and cancellation",
+      "authority": "OpenClaw; no task id fabricated"
+    },
+    {
+      "surface": "dispatch",
+      "source": "AgentOS request/dispatch metadata",
+      "projection": "audit/recovery correlation",
+      "authority": "not runtime authority"
+    }
+  ],
+  "automationIdentity": {
+    "automationId": "agentos:automation:e2e",
+    "declarationKey": "agentos:automation:e2e",
+    "cronJobId": "b0740bbf-473f-49d8-99c6-de163fb0391c",
+    "cronRunIds": [
+      "cron-request.4820088b-eab4-42b5-9914-923e504aba2f",
+      "cron-request.62717b7a-0fd5-4cd9-97ae-e2c583e2e582",
+      "cron-request.ec7c0ef4-7a25-4fca-b6cc-8ac0b346e95d",
+      "cron-request.52bcc2be-9aff-4224-8270-cd03d3c0fc64"
+    ],
+    "sessionKeys": [
+      "agent:main:cron:b0740bbf-473f-49d8-99c6-de163fb0391c:run:14e37c75-68ee-46b8-9291-9981689ee526",
+      "agent:main:cron:b0740bbf-473f-49d8-99c6-de163fb0391c:run:516cac33-8361-4169-ae10-d1d1367e8c74"
+    ],
+    "sessionIds": [
+      "14e37c75-68ee-46b8-9291-9981689ee526",
+      "516cac33-8361-4169-ae10-d1d1367e8c74"
+    ],
+    "provenance": "authoritative job + run identities; AgentOS key is correlated"
+  },
+  "controls": {
+    "add": "PASS",
+    "get": "PASS",
+    "update": "PASS",
+    "enableDisable": "PASS: disabled job rejected if-enabled run; owner control can update enabled",
+    "manualRun": "PASS: cron.run returned distinct enqueue runIds",
+    "runHistory": "PASS: terminal status observed through cron.runs by exact runId",
+    "remove": "PASS",
+    "duplicateDeclarationKey": "PASS: same declarationKey converged to one OpenClaw job",
+    "restartContinuity": "PASS: one job and exact run history survived Gateway restart",
+    "failureRecovery": "PASS: the same job recorded a failed run and recovered with a distinct successful run"
+  },
+  "taskIntegration": {
+    "taskIds": [],
+    "taskGetChecks": [],
+    "taskCancelChecks": [],
+    "noTaskIdFabricated": true
+  },
+  "runChecks": [
+    {
+      "runId": "cron-request.4820088b-eab4-42b5-9914-923e504aba2f",
+      "status": "ok",
+      "completionStatus": "succeeded",
+      "sessionKeyPresent": true,
+      "sessionIdPresent": true,
+      "exactRunFilter": true
+    },
+    {
+      "runId": "cron-request.62717b7a-0fd5-4cd9-97ae-e2c583e2e582",
+      "status": "ok",
+      "completionStatus": "succeeded",
+      "sessionKeyPresent": true,
+      "sessionIdPresent": true,
+      "exactRunFilter": true
+    },
+    {
+      "runId": "cron-request.ec7c0ef4-7a25-4fca-b6cc-8ac0b346e95d",
+      "status": "error",
+      "completionStatus": "failed",
+      "sessionKeyPresent": true,
+      "sessionIdPresent": true,
+      "exactRunFilter": true
+    },
+    {
+      "runId": "cron-request.52bcc2be-9aff-4224-8270-cd03d3c0fc64",
+      "status": "ok",
+      "completionStatus": "succeeded",
+      "sessionKeyPresent": true,
+      "sessionIdPresent": true,
+      "exactRunFilter": true
+    }
+  ],
+  "cleanup": {
+    "status": "complete",
+    "disposableRootRemoved": true,
+    "gatewayProcessStopped": true
+  },
+  "gate": "OPENCLAW 2026.11.10 AUTOMATION/CRON ALIGNMENT GATE: PASS",
+  "success": true
+}

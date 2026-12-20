@@ -1,0 +1,94 @@
+FROM node:26.12.1-bookworm@sha256:5c4012d11d9857c42713ba511fbc19645cac1706bb710d51d42b0d301dff7f88 AS agentos-build
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+
+RUN npm install --global pnpm@10.30.3 && pnpm --version
+
+WORKDIR /build
+
+ARG RAILWAY_GIT_COMMIT_SHA
+COPY Dockerfile.railway /tmp/agentos-requested.Dockerfile
+RUN test "${#RAILWAY_GIT_COMMIT_SHA}" -eq 40 && \
+    ! printf '%s' "$RAILWAY_GIT_COMMIT_SHA" | grep -q '[^a-f0-9]' && \
+    git clone --filter=blob:none --single-branch --branch main --no-checkout https://github.com/authrain-cloud-abdullahformuli/AgentOS.git . && \
+    git checkout --detach "$RAILWAY_GIT_COMMIT_SHA" && \
+    cmp /tmp/agentos-requested.Dockerfile Dockerfile.railway
+RUN pnpm install --frozen-lockfile
+ARG RAILWAY_DEPLOYMENT_ID
+RUN test -n "$RAILWAY_DEPLOYMENT_ID" && pnpm check:production-release -- --check-deployment && rm -rf .git docs tests
+RUN mkdir -p /runtime-extras/node_modules/.pnpm && \
+    cp -LR node_modules/ws /runtime-extras/node_modules/ws && \
+    for ws_package in node_modules/.pnpm/ws@*/node_modules/ws; do \
+      if [ ! -d "$ws_package" ]; then continue; fi; \
+      ws_store="${ws_package%/node_modules/ws}"; \
+      ws_store="${ws_store##*/}"; \
+      mkdir -p "/runtime-extras/node_modules/.pnpm/$ws_store/node_modules"; \
+      cp -LR "$ws_package" "/runtime-extras/node_modules/.pnpm/$ws_store/node_modules/ws"; \
+    done
+
+RUN pnpm build
+
+FROM ghcr.io/openclaw/openclaw:2026.12.7@sha256:130ce30aa55de9bd93d766fdfe6a11fc551515c5fd138a1cf2812f668e374cb0
+
+USER root
+
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      chromium \
+      chromium-sandbox \
+      git \
+      gosu \
+      novnc \
+      openbox \
+      x11vnc \
+      xvfb && \
+    rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock
+
+WORKDIR /agentos
+
+COPY --from=agentos-build --chown=node:node /build/.next/standalone ./
+COPY --from=agentos-build --chown=node:node /build/.next/static ./.next/static
+COPY --from=agentos-build --chown=node:node /build/public ./public
+COPY --from=agentos-build --chown=node:node /runtime-extras/node_modules/ws ./node_modules/ws
+COPY --from=agentos-build --chown=node:node /runtime-extras/node_modules/.pnpm ./node_modules/.pnpm
+COPY --from=agentos-build --chown=node:node /build/scripts/railway-supervisor.mjs ./scripts/railway-supervisor.mjs
+COPY --from=agentos-build --chown=node:node /build/scripts/railway-public-proxy.mjs ./scripts/railway-public-proxy.mjs
+COPY --from=agentos-build --chown=node:node /build/scripts/secure-browser-worker.mjs ./scripts/secure-browser-worker.mjs
+COPY --from=agentos-build --chown=node:node /build/scripts/secure-browser-integration-smoke.mjs ./scripts/secure-browser-integration-smoke.mjs
+COPY --from=agentos-build --chown=node:node /build/scripts/railway-openclaw-bootstrap.mjs ./scripts/railway-openclaw-bootstrap.mjs
+COPY --from=agentos-build --chown=node:node /build/openclaw-plugins/agentos-browser-policy ./openclaw-plugins/agentos-browser-policy
+COPY --from=agentos-build /build/scripts/railway-entrypoint.sh ./scripts/railway-entrypoint.sh
+COPY --from=agentos-build /build/scripts/railway-browser-worker-entrypoint.sh ./scripts/railway-browser-worker-entrypoint.sh
+
+RUN chmod 0755 ./scripts/railway-entrypoint.sh ./scripts/railway-browser-worker-entrypoint.sh && \
+    rm -rf /home/node/.openclaw /home/node/.config/openclaw && \
+    mkdir -p /home/node/.cache /home/node/.config /home/node/Documents/Shared && \
+    chown -R node:node /home/node/.cache && \
+    ln -s /data/agentos/mission-control /agentos/.mission-control && \
+    ln -s /data/openclaw /home/node/.openclaw && \
+    ln -s /data/openclaw-config /home/node/.config/openclaw && \
+    ln -s /data/workspaces /home/node/Documents/Shared/projects && \
+    cp -a /usr/share/novnc /agentos/public/novnc && \
+    chown -R node:node /agentos/public/novnc && \
+    chown -h node:node \
+      /agentos/.mission-control \
+      /home/node/.openclaw \
+      /home/node/.config/openclaw \
+      /home/node/Documents/Shared/projects
+
+ENV NODE_ENV=production \
+    HOSTNAME=0.0.0.0 \
+    HOME=/home/node \
+    AGENTOS_PACKAGE_RUNTIME=1 \
+    AGENTOS_DEPLOYMENT_PLATFORM=railway \
+    AGENTOS_RUNTIME_DIR=/data/agentos \
+    AGENTOS_SUPERVISOR_SOCKET_PATH=/tmp/agentos-supervisor.sock \
+    AGENTOS_BROWSER_PROFILE_ROOT=/data/browser-profiles \
+    AGENTOS_BROWSER_WORKER_SOCKET_PATH=/tmp/agentos-browser-worker.sock \
+    OPENCLAW_STATE_DIR=/data/openclaw \
+    OPENCLAW_CONFIG_PATH=/data/openclaw/openclaw.json \
+    OPENCLAW_GATEWAY_URL=ws://127.0.0.1:18789 \
+    CHROME_BIN=/usr/bin/chromium
+
+ENTRYPOINT ["tini", "-s", "--", "/agentos/scripts/railway-entrypoint.sh"]

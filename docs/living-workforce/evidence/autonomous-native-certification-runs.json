@@ -1,0 +1,107 @@
+{
+  "agentosCodeCommit": "ab3ec4f7970c8f793de1f5aa5895c66b5594f6fc",
+  "suites": [
+    {
+      "suite": "identity-e2e",
+      "artifact": "identity-authorization",
+      "exitCode": 0,
+      "seconds": 30.03
+    },
+    {
+      "suite": "multi-user-e2e",
+      "artifact": "multi-user",
+      "exitCode": 0,
+      "seconds": 10.63
+    },
+    {
+      "suite": "fresh-baseline-e2e",
+      "artifact": "fresh-baseline",
+      "exitCode": 0,
+      "seconds": 49.85
+    },
+    {
+      "suite": "multi-user-collaboration-certification",
+      "artifact": "multi-user-identity-collaboration",
+      "exitCode": 0,
+      "seconds": 20.13
+    },
+    {
+      "suite": "automation-e2e",
+      "artifact": "automation-cron-alignment",
+      "exitCode": 0,
+      "seconds": 27.25
+    },
+    {
+      "suite": "session-task-e2e",
+      "artifact": "session-task-alignment",
+      "exitCode": 0,
+      "seconds": 25.15
+    },
+    {
+      "suite": "lifecycle-e2e",
+      "artifact": "lifecycle-certification",
+      "exitCode": 0,
+      "seconds": 105.2
+    },
+    {
+      "suite": "official-production-cert",
+      "artifact": "final-official-runtime-certification",
+      "exitCode": 0,
+      "seconds": 25.37
+    },
+    {
+      "suite": "official-lifecycle-cert",
+      "artifact": "official-gateway-lifecycle-certification",
+      "exitCode": 0,
+      "seconds": 15.41
+    },
+    {
+      "suite": "capability-truthfulness-skills-cert",
+      "artifact": "skills-effective-capabilities",
+      "exitCode": 0,
+      "seconds": 11.17
+    },
+    {
+      "suite": "native-work-cert",
+      "artifact": "native-work-hardening",
+      "exitCode": 0,
+      "seconds": 21.2
+    },
+    {
+      "suite": "native-doctor-cert",
+      "artifact": "doctor-update-recovery",
+      "exitCode": 0,
+      "seconds": 7.27
+    },
+    {
+      "suite": "native-doctor-hardening-cert",
+      "artifact": "doctor-update-recovery-hardening",
+      "exitCode": 0,
+      "seconds": 8.21
+    },
+    {
+      "suite": "human-control-cert",
+      "artifact": "human-control-inbox",
+      "exitCode": 0,
+      "seconds": 7.3
+    },
+    {
+      "suite": "native-memory-cert",
+      "artifact": "native-memory",
+      "exitCode": 0,
+      "seconds": 25.64
+    },
+    {
+      "suite": "workforce-e2e",
+      "artifact": "workforce-acceptance",
+      "exitCode": 0,
+      "seconds": 82.78
+    },
+    {
+      "suite": "official-transport-cert",
+      "artifact": "official-transport-certification",
+      "exitCode": 0,
+      "seconds": 6.71
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@sapienx/openclaw-agentos",
+  "version": "0.12.0",
+  "description": "Native OpenClaw CLI bridge for launching and inspecting the AgentOS control plane",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/authrain-cloud-abdullahformuli/AgentOS.git",
+    "directory": "packages/openclaw-agentos"
+  },
+  "homepage": "https://github.com/authrain-cloud-abdullahformuli/AgentOS",
+  "bugs": {
+    "url": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/issues"
+  },
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "files": [
+    "dist/",
+    "openclaw.plugin.json",
+    "README.md",
+    "CHANGELOG.md",
+    "skills/"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "validate": "node scripts/validate-clawhub.mjs",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "pack:clawhub": "pnpm build && pnpm validate && node scripts/pack-clawhub.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "openclaw": "2026.12.7"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.1.0",
+    "commander": "15.0.0",
+    "openclaw": "2026.12.7",
+    "typescript": "^5.8.2"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": "2026.12.7"
+    },
+    "build": {
+      "openclawVersion": "2026.12.7",
+      "pluginSdkVersion": "2026.12.7"
+    }
+  },
+  "keywords": [
+    "agentos",
+    "mission-control",
+    "operator-control-plane",
+    "workforce"
+  ]
+}

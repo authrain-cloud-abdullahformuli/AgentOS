@@ -1,0 +1,271 @@
+name: Publish AgentOS OpenClaw plugin
+
+on:
+  pull_request:
+    paths:
+      - "packages/openclaw-agentos/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/openclaw-agentos-package-publish.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested ClawPack from main
+        type: boolean
+        default: false
+      verify_only:
+        description: Verify the exact release in the public registry without submitting it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentos-clawhub-plugin-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      versions: ${{ steps.release.outputs.versions }}
+      previous: ${{ steps.release.outputs.previous }}
+      stable: ${{ steps.release.outputs.stable }}
+      version: ${{ steps.release.outputs.version }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      topics: ${{ steps.release.outputs.topics }}
+      changelog: ${{ steps.release.outputs.changelog }}
+      clawhub: ${{ steps.release.outputs.clawhub }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - name: Read versioned release metadata
+        id: release
+        run: |
+          release=packages/openclaw-agentos/release.json
+          {
+            echo "versions=$(jq -c .openClawTestVersions "$release")"
+            echo "previous=$(jq -r .previousPluginVersion "$release")"
+            echo "stable=$(jq -r '.openClawTestVersions[-1]' "$release")"
+            echo "version=$(jq -r .version packages/openclaw-agentos/package.json)"
+            echo "topics=$(jq -r .topics "$release")"
+            echo "changelog=$(jq -r .changelog "$release")"
+            echo "clawhub=$(jq -r .clawHubVersion "$release")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install dependencies and pinned ClawHub CLI
+        env:
+          CLAWHUB_VERSION: ${{ steps.release.outputs.clawhub }}
+        run: |
+          pnpm install --frozen-lockfile --filter @sapienx/openclaw-agentos...
+          npm install --global "clawhub@$CLAWHUB_VERSION"
+      - name: Require production authorization
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && !inputs.verify_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --silent check:production-release --plan > /dev/null
+      - name: Check pull request version impact
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node packages/openclaw-agentos/scripts/check-drift.mjs changes "$BASE_SHA"
+      - name: Check the registry upgrade baseline
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && !inputs.verify_only
+        run: node packages/openclaw-agentos/scripts/check-drift.mjs plugin
+      - name: Typecheck, build, and run unit and package boundary tests
+        run: |
+          pnpm --filter @sapienx/openclaw-agentos typecheck
+          pnpm --filter @sapienx/openclaw-agentos test
+          node packages/openclaw-agentos/scripts/check-artifact.mjs
+      - name: Pack and check immutable release bytes
+        id: pack
+        run: |
+          mkdir -p clawhub-package-artifact
+          clawhub package pack packages/openclaw-agentos --pack-destination clawhub-package-artifact --json > "$RUNNER_TEMP/clawpack.json"
+          artifact=$(jq -r .path "$RUNNER_TEMP/clawpack.json")
+          node packages/openclaw-agentos/scripts/check-artifact.mjs "$artifact" "$RUNNER_TEMP/checked"
+          node packages/openclaw-agentos/scripts/validate-clawhub.mjs "$RUNNER_TEMP/checked/package"
+          echo "sha256=$(sha256sum "$artifact" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Inspect shipped runtime code for OpenClaw hazards
+        env:
+          OPENCLAW_STATE_DIR: ${{ runner.temp }}/lint-openclaw
+        run: |
+          node packages/openclaw-agentos/node_modules/openclaw/openclaw.mjs plugins lint --root "$RUNNER_TEMP/checked/package" --json |
+            jq -e '.complete and .scannedPackages == 1 and .scannedFiles > 0 and (.warnings | length == 0)'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: openclaw-agentos-clawpack
+          path: clawhub-package-artifact/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+  native-smoke:
+    if: github.event_name == 'pull_request' || !inputs.verify_only
+    needs: build-package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        openclaw: ${{ fromJSON(needs.build-package.outputs.versions) }}
+        node: ["24.22.1"]
+        include:
+          - os: ubuntu-latest
+            openclaw: ${{ needs.build-package.outputs.stable }}
+            node: "26.12.1"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      OPENCLAW_VERSION: ${{ matrix.openclaw }}
+      STABLE: ${{ needs.build-package.outputs.stable }}
+      PREVIOUS: ${{ needs.build-package.outputs.previous }}
+      EXPECTED_SHA256: ${{ needs.build-package.outputs.sha256 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: openclaw-agentos-clawpack
+          path: clawhub-package-artifact
+      - uses: pnpm/action-setup@v4
+        if: ${{ !inputs.publish }}
+        with:
+          version: 10.30.3
+      - name: Build the matching Core CLI before its first public release
+        if: ${{ !inputs.publish }}
+        run: |
+          pnpm install --frozen-lockfile
+          mkdir -p "$RUNNER_TEMP/agentos-core"
+          npm pack ./packages/agentos --pack-destination "$RUNNER_TEMP/agentos-core"
+          archives=("$RUNNER_TEMP"/agentos-core/*.tgz)
+          node packages/agentos/scripts/smoke-package.mjs --tarball "${archives[0]}"
+          # A relative archive path prevents GNU tar treating a Windows drive letter as a remote host.
+          (cd "$RUNNER_TEMP/agentos-core" && tar -xzf ./*.tgz)
+      - name: Install exact OpenClaw and verified AgentOS fixture
+        run: |
+          npm install --prefix "$RUNNER_TEMP/openclaw-runtime" --no-audit --no-fund "openclaw@$OPENCLAW_VERSION"
+      - name: Require the public checksummed Core for publication
+        if: inputs.publish
+        run: node packages/openclaw-agentos/scripts/download-core-fixture.mjs "$RUNNER_TEMP/agentos-core"
+      - name: Test fresh install, upgrade, CLI, and skill discovery
+        run: |
+          artifacts=(clawhub-package-artifact/*.tgz)
+          node --input-type=module -e '
+            import { createHash } from "node:crypto";
+            import { readFileSync } from "node:fs";
+            import assert from "node:assert/strict";
+            assert.equal(createHash("sha256").update(readFileSync(process.argv[1])).digest("hex"), process.env.EXPECTED_SHA256);
+          ' "${artifacts[0]}"
+          node --test packages/openclaw-agentos/tests/*.test.mjs
+          args=("$RUNNER_TEMP/openclaw-runtime/node_modules/openclaw/openclaw.mjs" "${artifacts[0]}" "$RUNNER_TEMP/agentos-core/package/bin/agentos.js")
+          if [[ "$OPENCLAW_VERSION" == "$STABLE" ]]; then
+            previous_host=$(node -p "require('./packages/openclaw-agentos/release.json').previousOpenClawVersion")
+            [[ "$previous_host" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            npm install --prefix "$RUNNER_TEMP/previous-runtime" --no-audit --no-fund "openclaw@$previous_host"
+            args+=("$PREVIOUS" "$RUNNER_TEMP/previous-runtime/node_modules/openclaw/openclaw.mjs")
+          fi
+          node packages/openclaw-agentos/tests/native-smoke.mjs "${args[@]}"
+
+  dry-run:
+    needs: [build-package, native-smoke]
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: openclaw/clawhub/.github/workflows/package-publish.yml@dfb087d90079c84f74ed0c5de27c302696d42178
+    with:
+      source_path: packages/openclaw-agentos
+      package_artifact_name: openclaw-agentos-clawpack
+      family: code-plugin
+      owner: sapienx
+      topics: ${{ needs.build-package.outputs.topics }}
+      changelog: ${{ needs.build-package.outputs.changelog }}
+      dry_run: true
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && !inputs.verify_only
+    needs: [build-package, dry-run]
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: openclaw/clawhub/.github/workflows/package-publish.yml@dfb087d90079c84f74ed0c5de27c302696d42178
+    with:
+      source_path: packages/openclaw-agentos
+      package_artifact_name: openclaw-agentos-clawpack
+      publish_json_artifact_name: openclaw-agentos-publication
+      family: code-plugin
+      topics: ${{ needs.build-package.outputs.topics }}
+      changelog: ${{ needs.build-package.outputs.changelog }}
+      dry_run: false
+      # Poll with the public registry endpoint when the short-lived OIDC upload token is consumed.
+      wait_for_publication: false
+
+  verify-registry:
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      needs.build-package.result == 'success' && (needs.publish.result == 'success' || inputs.verify_only)
+    needs: [build-package, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.build-package.outputs.version }}
+      OPENCLAW_VERSION: ${{ needs.build-package.outputs.stable }}
+      CLAWHUB_VERSION: ${{ needs.build-package.outputs.clawhub }}
+      EXPECTED_SHA256: ${{ needs.build-package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - name: Wait for public release and security checks
+        run: |
+          npm install --global "clawhub@$CLAWHUB_VERSION"
+          for ((poll = 1; poll <= 60; poll++)); do
+            if publication=$(clawhub package publication @sapienx/openclaw-agentos --version "$VERSION" --json); then
+              jq -c '{state, stage}' <<< "$publication"
+              case "$(jq -r .state <<< "$publication")" in
+                published) exit 0 ;;
+                pending|absent) ;;
+                *) exit 1 ;;
+              esac
+            fi
+            if ((poll < 60)); then sleep 30; fi
+          done
+          echo "::error::ClawHub did not confirm public publication within 30 minutes."
+          exit 1
+      - name: Verify registry status and exact public bytes
+        run: |
+          clawhub package publication @sapienx/openclaw-agentos --version "$VERSION" --json | jq -e '.state == "published"'
+          clawhub package inspect @sapienx/openclaw-agentos --json |
+            jq -e --arg version "$VERSION" '.package.latestVersion == $version and .package.scanStatus == "clean"'
+          clawhub package download @sapienx/openclaw-agentos --version "$VERSION" --output "$RUNNER_TEMP/published.tgz" --json |
+            jq -e --arg sha "$EXPECTED_SHA256" '.sha256 == $sha'
+      - name: Repeat native smoke via public ClawHub install
+        run: |
+          npm install --prefix "$RUNNER_TEMP/openclaw-runtime" --no-audit --no-fund "openclaw@$OPENCLAW_VERSION"
+          node packages/openclaw-agentos/scripts/download-core-fixture.mjs "$RUNNER_TEMP/agentos-core"
+          node packages/openclaw-agentos/tests/native-smoke.mjs \
+            "$RUNNER_TEMP/openclaw-runtime/node_modules/openclaw/openclaw.mjs" \
+            "clawhub:@sapienx/openclaw-agentos@$VERSION" "$RUNNER_TEMP/agentos-core/package/bin/agentos.js"

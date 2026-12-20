@@ -1,0 +1,44 @@
+{
+  "name": "@sapienx/agentos",
+  "version": "0.12.0",
+  "description": "Gateway-first local AgentOS control plane for OpenClaw",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "agentos": "bin/agentos.js"
+  },
+  "files": [
+    "README.md",
+    "bin",
+    "bundle"
+  ],
+  "scripts": {
+    "check:release": "node scripts/check-release-consistency.mjs",
+    "prepare:bundle": "node scripts/prepare-bundle.mjs",
+    "prepack": "node scripts/check-release-consistency.mjs && node scripts/run-prepack.mjs",
+    "prepublishOnly": "node -e \"console.error('Publish the certified archive via pnpm publish:agentos from the repository root.'); process.exit(1)\""
+  },
+  "keywords": [
+    "agentos",
+    "openclaw",
+    "agents",
+    "ai",
+    "gateway",
+    "control-plane"
+  ],
+  "homepage": "https://github.com/authrain-cloud-abdullahformuli/AgentOS",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/authrain-cloud-abdullahformuli/AgentOS.git",
+    "directory": "packages/agentos"
+  },
+  "bugs": {
+    "url": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/issues"
+  },
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

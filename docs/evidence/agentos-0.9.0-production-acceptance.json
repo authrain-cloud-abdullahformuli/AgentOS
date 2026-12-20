@@ -1,0 +1,159 @@
+{
+  "version": "0.9.0",
+  "candidateCommit": "6520429582bf753f984520ef3e570017cda0ca0f",
+  "checks": {
+    "macos-arm64": {
+      "cleanInstall": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "distributionSigning": {
+        "status": "FAIL",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "notarization": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "autoUpdate": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      }
+    },
+    "windows-x64": {
+      "cleanInstall": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480512322"
+      },
+      "distributionSigning": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "autoUpdate": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "packagedLaunch": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480512322"
+      }
+    },
+    "linux-x64": {
+      "cleanInstall": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      },
+      "updaterSignature": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45389230270"
+      },
+      "autoUpdate": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      }
+    },
+    "cli-macos-arm64": {
+      "cleanInstall": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#cli-packages"
+      },
+      "updateCheck": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#cli-packages"
+      }
+    },
+    "cli-macos-x64": {
+      "cleanInstall": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480511858"
+      },
+      "updateCheck": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480511858"
+      }
+    },
+    "cli-windows-x64": {
+      "cleanInstall": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480512221"
+      },
+      "updateCheck": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480512221"
+      }
+    },
+    "cli-linux-x64": {
+      "cleanInstall": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480511815"
+      },
+      "updateCheck": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/actions/runs/45404109050/job/138480511815"
+      }
+    },
+    "ios-pwa": {
+      "install": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "authenticatedLaunch": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "firstAgentReply": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      }
+    },
+    "android-pwa": {
+      "install": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "authenticatedLaunch": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "firstAgentReply": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      }
+    },
+    "onboarding": {
+      "chatGptOAuth": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "firstWorkspace": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "firstAgentReply": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      },
+      "sessionContinuity": {
+        "status": "BLOCKED",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/main/docs/release-readiness-agentos-0.9.0.md#mobile-pwa-and-onboarding"
+      }
+    },
+    "linux-x64-deb": {
+      "packagedLaunch": {
+        "status": "PASS",
+        "evidence": "https://github.com/authrain-cloud-abdullahformuli/AgentOS/blob/82c8cc3356758cb976b16652573ff96946887148/docs/release-readiness-agentos-0.9.0.md#desktop-packages"
+      }
+    }
+  },
+  "releaseArtifact": {
+    "runId": 45389230270,
+    "id": 14921035647,
+    "sha256": "4940c5da90fc67b4f5426a1436ee9ff7ba19cb807079cc32c576618667496c03",
+    "cliArchiveProofs": {
+      "darwin-x64": "48a04ddd336930d382cbae0e98adf968e861c69d179c11b2eccbe48c38a89fd3",
+      "linux-x64": "45230ea8a672b0cdf06761439d8a63bd55444c4978a37aa6c5f6eb21be43a158",
+      "win32-x64": "0c9cfeda0cd4e1d00f21de9985178750e987e795328044b1b1fcfe5fbf975177",
+      "darwin-arm64": "587b9599129a55fffadd267d2d8c16f73f4266fcedef3ad7bd581ef64414dcdf"
+    }
+  }
+}
